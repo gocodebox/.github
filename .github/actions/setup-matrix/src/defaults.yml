@@ -1,8 +1,22 @@
-Test E2E:
+# E2E tests run WordPress in Docker through wp-env, which pulls the wordpress:php<version> image.
+# PHP 7.4 and 8.0 are left out for now: those images are built on Debian 11 (bullseye) and its
+# security packages now live on archive.debian.org. wp-env 10.x does not rewrite the bullseye apt
+# sources, so the image build fails. wp-env 11.15.0 drops the bullseye security source to get the
+# build working again, and 12.1.0 points it at archive.debian.org. Add the versions back once the
+# synced repos run wp-env 12.1.0 or newer.
+Test E2E (Playwright):
   WP:
-    - '7.1'
+    - '7.2'
+  PHP:
+    - '8.5'
+    - '8.4'
+    - '8.3'
+    - '8.2'
+    - '8.1'
   allow-failure:
     - false
+  name-append:
+    - ''
 
 Test PHPUnit:
   WP:

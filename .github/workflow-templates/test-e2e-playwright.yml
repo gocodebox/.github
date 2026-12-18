@@ -2,7 +2,13 @@
 #
 # E2E Tests using Playwright.
 #
-# This workflow can be copied to other repositories via the common gocodebox/.github repo.
+# This workflow file is deployed into this repository via the "Sync Organization Files" workflow
+#
+# Direct edits to this file are at risk of being overwritten by the next sync. All edits should be made
+# to the source file.
+#
+# @see Sync workflow {@link https://github.com/gocodebox/.github/actions/workflows/workflow-sync.yml}
+# @see Workflow template {@link https://github.com/gocodebox/.github/blob/trunk/.github/workflow-templates/test-e2e-playwright.yml}
 #
 # Requires:
 #   - .wp-env.json in the repo root
@@ -20,10 +26,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+
+  ###
+  #
+  # Setup the test matrix.
+  #
+  ###
+  set-matrix:
+    name: Setup Matrix
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.setup.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: setup
+        uses: gocodebox/.github/.github/actions/setup-matrix@trunk
+
+  ###
+  #
+  # Run tests.
+  #
+  ###
   test:
-    name: Playwright E2E
+    name: WP ${{ matrix.WP }} on PHP ${{ matrix.PHP }}${{ matrix.name-append }}
+
+    needs: set-matrix
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    continue-on-error: ${{ matrix.allow-failure }}
+
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON( needs.set-matrix.outputs.matrix ) }}
+
+    # wp-env runs WordPress in Docker. These variables tell it which PHP and WordPress versions
+    # to build the environment with. They are set for the whole job so every wp-env command in
+    # the job, including the ones in tests/e2e/bin/setup-env.sh, uses the same config.
+    env:
+      WP_ENV_PHP_VERSION: ${{ matrix.PHP }}
+      WP_ENV_CORE: WordPress/WordPress#${{ matrix.WP }}
+
     steps:
 
       - name: Checkout
@@ -70,7 +112,28 @@ jobs:
         uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-wp${{ matrix.WP }}-php${{ matrix.PHP }}${{ matrix.name-append }}
           path: |
             artifacts/
           retention-days: 7
+
+  ###
+  #
+  # Check the status of the entire test matrix.
+  #
+  # This job succeeds only if all jobs from the `test` job's matrix succeed. It allows jobs marked with
+  # `allow-failure` to fail.
+  #
+  # This job can be used as a single status check for branch protection rules. Without this
+  # we would need to require every job in the above build matrix.
+  #
+  ###
+  status:
+    name: Playwright E2E
+    runs-on: ubuntu-24.04
+    if: ${{ always() }}
+    needs: test
+    steps:
+      - name: Check overall matrix status
+        if: ${{ 'success' != needs.test.result }}
+        run: exit 1
