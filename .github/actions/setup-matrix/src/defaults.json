@@ -1,10 +1,20 @@
 {
-  "Test E2E": {
+  "Test E2E (Playwright)": {
     "WP": [
-      "7.1"
+      "7.2"
+    ],
+    "PHP": [
+      "8.5",
+      "8.4",
+      "8.3",
+      "8.2",
+      "8.1"
     ],
     "allow-failure": [
       false
+    ],
+    "name-append": [
+      ""
     ]
   },
   "Test PHPUnit": {
